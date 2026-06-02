@@ -1,0 +1,74 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<style>
+  .meta { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  .meta dt { font-weight: 600; color: #555; font-size: 12px; }
+  .meta dd { margin: 0 0 10px; }
+  table.lexai { width: 100%; border-collapse: collapse; background: #fff; margin-bottom: 24px; }
+  table.lexai th, table.lexai td { border: 1px solid #e0e0e0; padding: 8px; font-size: 13px; }
+  table.lexai th { background: #f5f5f5; }
+  h3 { margin-top: 24px; }
+</style>
+
+<p><a href="{% url 'sources:list' %}">← Back to sources</a></p>
+<h2>{{ source.name }}</h2>
+
+<dl class="meta">
+  <dt>Type</dt><dd>{{ source.get_source_type_display }}</dd>
+  <dt>URL</dt><dd><a href="{{ source.url }}" target="_blank" rel="noopener">{{ source.url }}</a></dd>
+  <dt>Status</dt><dd>{{ source.get_status_display }}</dd>
+  <dt>Last updated</dt><dd>{{ source.last_updated|default:"—" }}</dd>
+  <dt>Content hash</dt><dd><code>{{ source.content_hash|default:"—" }}</code></dd>
+  <dt>Indexed chunks (RAG)</dt><dd>{{ indexed_count }} document(s) in <code>legal_chunks</code></dd>
+</dl>
+
+{% if indexed_by_law %}
+<h3>Indexed by law / topic</h3>
+<table class="lexai">
+  <thead><tr><th>Law</th><th>Chunks</th></tr></thead>
+  <tbody>
+    {% for row in indexed_by_law %}
+    <tr><td>{{ row.law }}</td><td>{{ row.count }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h3>Recent indexed documents (sample)</h3>
+<table class="lexai">
+  <thead>
+    <tr><th>Law</th><th>Title</th><th>Section</th><th>Last scraped</th></tr>
+  </thead>
+  <tbody>
+    {% for doc in indexed_documents %}
+    <tr>
+      <td>{{ doc.law }}</td>
+      <td>{{ doc.title|truncatechars:80 }}</td>
+      <td>{{ doc.section|default:"—" }}</td>
+      <td>{{ doc.last_scraped }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4">No chunks found for this source domain yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h3>Update history</h3>
+<table class="lexai">
+  <thead>
+    <tr><th>Detected</th><th>Indexed</th><th>Summary</th></tr>
+  </thead>
+  <tbody>
+    {% for u in updates %}
+    <tr>
+      <td>{{ u.detected_at }}</td>
+      <td>{% if u.indexed %}✓{% else %}—{% endif %}</td>
+      <td>{{ u.change_summary|truncatechars:200 }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3">No updates recorded.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

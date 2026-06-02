@@ -1,0 +1,29 @@
+# Secrets
+.env
+app/.env
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+app/.venv/
+
+# Django
+app/db.sqlite3
+app/staticfiles/
+*.log
+
+# Docker
+postgres_data/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local only (regenerate with export script)
+# Uncomment if you prefer app/ only via export, not committed:
+# app/

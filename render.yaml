@@ -1,0 +1,27 @@
+# Deploy gratuito no Render: https://render.com
+# Banco recomendado: Neon (pgvector) — ver README seção Deploy
+
+services:
+  - type: web
+    name: lexai-framework-admin
+    runtime: python
+    rootDir: app
+    plan: free
+    buildCommand: chmod +x build.sh && ./build.sh
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2
+    healthCheckPath: /admin/login/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: ENVIRONMENT
+        value: production
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false

@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{{ title }} | LexAI Admin{% endblock %}
+
+{% block branding %}
+<h1 id="site-name">
+  <a href="{% url 'admin:index' %}">
+    ⚖️ LexAI Admin
+  </a>
+</h1>
+{% endblock %}
+
+{% block nav-global %}
+<div style="background:#1a1a2e;padding:6px 16px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;">
+  <a href="/metrics/" style="color:#a0c4ff;font-size:13px;text-decoration:none;">📊 Dashboard</a>
+  <a href="/queries/" style="color:#a0c4ff;font-size:13px;text-decoration:none;">📋 Consultation Log</a>
+  {% if lexai_is_admin %}
+  <a href="/sources/" style="color:#a0c4ff;font-size:13px;text-decoration:none;">📚 Sources</a>
+  <a href="/lawyers/" style="color:#a0c4ff;font-size:13px;text-decoration:none;">👨‍⚖️ Lawyers</a>
+  {% endif %}
+  <a href="/metrics/report/" style="color:#a0c4ff;font-size:13px;text-decoration:none;">📥 CSV Report</a>
+  <a href="/metrics/report/?format=pdf" style="color:#a0c4ff;font-size:13px;text-decoration:none;">📄 PDF Report</a>
+</div>
+{% endblock %}

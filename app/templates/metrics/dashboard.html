@@ -1,0 +1,201 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<style>
+  .metric-cards { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px 28px; min-width: 140px; flex: 1; }
+  .card h3 { margin: 0 0 4px; font-size: 12px; color: #555; text-transform: uppercase; letter-spacing: .5px; }
+  .card p { margin: 0; font-size: 28px; font-weight: 700; color: #1a1a2e; }
+  .card small { font-size: 11px; color: #888; }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+  .chart-box { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; }
+  .chart-box h4 { margin: 0 0 12px; font-size: 14px; color: #333; }
+  .info-panel { background: #f0f4ff; border: 1px solid #c5d4ff; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; font-size: 13px; color: #333; }
+  .info-panel strong { color: #1a1a2e; }
+  table.lexai { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.lexai th, table.lexai td { border: 1px solid #e0e0e0; padding: 8px; text-align: left; }
+  table.lexai th { background: #f5f5f5; }
+  @media (max-width: 800px) { .charts-grid { grid-template-columns: 1fr; } }
+</style>
+
+<h2 style="margin-bottom:16px;">📊 LexAI Impact Dashboard</h2>
+
+<div class="info-panel">
+  <strong>Integrações:</strong> Chart.js (CDN) só para gráficos — sem Mixpanel/GA.
+  <strong>LLM em produção:</strong> {{ llm_provider }}.
+  {% if not llm_tracked_in_db %}
+  Chamadas à API do modelo <em>não</em> são gravadas por consulta ainda (tokens/latência); abaixo usamos apenas dados do banco.
+  {% endif %}
+</div>
+
+<div class="metric-cards">
+  <div class="card">
+    <h3>Hoje (conversas)</h3>
+    <p>{{ consultations_today }}</p>
+    <small>{{ sessions_today }} sessões</small>
+  </div>
+  <div class="card">
+    <h3>Últimas 24h</h3>
+    <p>{{ consultations_24h }}</p>
+    <small>{{ sessions_24h }} visitantes (sessões)</small>
+  </div>
+  <div class="card">
+    <h3>Últimos 7 dias</h3>
+    <p>{{ consultations_7d }}</p>
+    {% if week_growth_pct is not None %}
+    <small>{% if week_growth_pct >= 0 %}+{% endif %}{{ week_growth_pct }}% vs semana anterior</small>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3>Total histórico</h3>
+    <p>{{ total_consultations }}</p>
+    <small>{{ unique_sessions }} sessões · média {{ avg_messages_per_session }}/sessão</small>
+  </div>
+  <div class="card">
+    <h3>Útil (ratings)</h3>
+    <p>{{ helpful_rate }}%</p>
+    <small>{{ rating_coverage_pct }}% das consultas avaliadas</small>
+  </div>
+  <div class="card">
+    <h3>RAG indexado</h3>
+    <p>{{ chunks_total }}</p>
+    <small>chunks em legal_chunks</small>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-box" style="grid-column: 1 / -1;">
+    <h4>Conversas por dia (últimos 30 dias)</h4>
+    <canvas id="dailyChart" height="80"></canvas>
+  </div>
+  <div class="chart-box">
+    <h4>Conversas por hora (últimos 7 dias, UTC)</h4>
+    <canvas id="hourlyChart"></canvas>
+  </div>
+  <div class="chart-box">
+    <h4>Fontes citadas nas respostas (30 dias)</h4>
+    <canvas id="citationChart"></canvas>
+    <p style="font-size:11px;color:#666;margin:8px 0 0;">Agregado de <code>sources_cited</code> (DOL, EEOC, Cornell, etc.)</p>
+  </div>
+  <div class="chart-box">
+    <h4>Tema jurídico</h4>
+    <canvas id="themeChart"></canvas>
+  </div>
+  <div class="chart-box">
+    <h4>Idioma</h4>
+    <canvas id="langChart"></canvas>
+  </div>
+  <div class="chart-box">
+    <h4>Top estados (US)</h4>
+    <canvas id="stateChart"></canvas>
+  </div>
+  <div class="chart-box">
+    <h4>Avaliação “foi útil?”</h4>
+    <canvas id="helpChart"></canvas>
+  </div>
+</div>
+
+<div class="chart-box" style="margin-bottom:24px;">
+  <h4>Sessões mais ativas (30 dias) — proxy de “usuários que mais usaram”</h4>
+  <p style="font-size:12px;color:#666;margin:0 0 10px;">
+    Cada linha é um <code>session_id</code> anônimo do chat público (não há login de visitante).
+  </p>
+  <table class="lexai">
+    <thead><tr><th>Sessão</th><th>Mensagens</th></tr></thead>
+    <tbody>
+      {% for row in top_sessions %}
+      <tr><td><code>{{ row.session_short }}</code></td><td>{{ row.messages }}</td></tr>
+      {% empty %}
+      <tr><td colspan="2">Sem dados no período.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if source_health %}
+<div class="chart-box">
+  <h4>Fontes regulatórias cadastradas (Django Admin)</h4>
+  <table class="lexai">
+    <thead><tr><th>Tipo</th><th>Total</th><th>Ativas</th></tr></thead>
+    <tbody>
+      {% for row in source_health %}
+      <tr><td>{{ row.source_type }}</td><td>{{ row.total }}</td><td>{{ row.active }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const COLORS = ['#4361ee','#3a86ff','#06d6a0','#ffb703','#fb5607','#8338ec','#ff006e','#00b4d8','#90e0ef','#caf0f8'];
+
+new Chart(document.getElementById('dailyChart'), {
+  type: 'line',
+  data: {
+    labels: {{ daily_labels|safe }},
+    datasets: [{ label: 'Conversas', data: {{ daily_data|safe }},
+      borderColor: '#4361ee', backgroundColor: 'rgba(67,97,238,.1)', tension: 0.3, fill: true }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+
+const hourlyLabels = {{ hourly_labels|safe }};
+if (hourlyLabels.length) {
+  new Chart(document.getElementById('hourlyChart'), {
+    type: 'bar',
+    data: {
+      labels: hourlyLabels,
+      datasets: [{ label: 'Conversas', data: {{ hourly_data|safe }}, backgroundColor: '#3a86ff' }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+const citLabels = {{ citation_labels|safe }};
+if (citLabels.length) {
+  new Chart(document.getElementById('citationChart'), {
+    type: 'bar',
+    data: {
+      labels: citLabels,
+      datasets: [{ label: 'Citações', data: {{ citation_data|safe }}, backgroundColor: '#06d6a0' }]
+    },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } }
+  });
+}
+
+new Chart(document.getElementById('themeChart'), {
+  type: 'doughnut',
+  data: {
+    labels: {{ theme_labels|safe }},
+    datasets: [{ data: {{ theme_data|safe }}, backgroundColor: COLORS }]
+  },
+  options: { plugins: { legend: { position: 'right' } } }
+});
+
+new Chart(document.getElementById('langChart'), {
+  type: 'pie',
+  data: {
+    labels: {{ language_labels|safe }},
+    datasets: [{ data: {{ language_data|safe }}, backgroundColor: ['#4361ee','#06d6a0'] }]
+  }
+});
+
+new Chart(document.getElementById('stateChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ state_labels|safe }},
+    datasets: [{ label: 'Conversas', data: {{ state_data|safe }}, backgroundColor: '#4361ee' }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+
+new Chart(document.getElementById('helpChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Útil 👍', 'Não útil 👎'],
+    datasets: [{ data: [{{ helpful_count }}, {{ not_helpful_count }}], backgroundColor: ['#06d6a0','#fb5607'] }]
+  }
+});
+</script>
+{% endblock %}

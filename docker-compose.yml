@@ -1,0 +1,46 @@
+# Entrega isolada — disciplina Framework (Django Admin + PostgreSQL)
+# Não inclui FastAPI, frontend nem scrapers.
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: lexai
+      POSTGRES_PASSWORD: lexai_pass
+      POSTGRES_DB: lexai
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lexai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  django:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql://lexai:lexai_pass@db:5432/lexai
+      DJANGO_SECRET_KEY: dev-secret-change-in-production
+      DJANGO_DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      ENVIRONMENT: development
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./app:/app
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py bootstrap_shared_tables &&
+             python manage.py collectstatic --noinput &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8001 --workers 2"
+
+volumes:
+  postgres_data:

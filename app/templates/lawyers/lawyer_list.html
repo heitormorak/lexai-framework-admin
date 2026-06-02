@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<style>
+  .toolbar { display: flex; gap: 12px; margin-bottom: 16px; align-items: end; }
+  table.lexai { width: 100%; border-collapse: collapse; background: #fff; }
+  table.lexai th, table.lexai td { border: 1px solid #e0e0e0; padding: 8px; font-size: 13px; }
+  table.lexai th { background: #f5f5f5; }
+</style>
+
+<h2>👨‍⚖️ Registered Lawyers</h2>
+
+<form method="get" class="toolbar">
+  <input type="text" name="state" maxlength="2" placeholder="State" value="{{ request.GET.state }}">
+  <select name="tier">
+    <option value="">All tiers</option>
+    <option value="free" {% if request.GET.tier == "free" %}selected{% endif %}>Free</option>
+    <option value="pro" {% if request.GET.tier == "pro" %}selected{% endif %}>Pro</option>
+    <option value="premium" {% if request.GET.tier == "premium" %}selected{% endif %}>Premium</option>
+  </select>
+  <button type="submit">Filter</button>
+</form>
+
+<table class="lexai">
+  <thead>
+    <tr><th>Name</th><th>State</th><th>Tier</th><th>Pro bono</th><th>Verified</th><th>Email</th></tr>
+  </thead>
+  <tbody>
+    {% for l in lawyers %}
+    <tr>
+      <td>{{ l.name }}{% if l.firm %} — {{ l.firm }}{% endif %}</td>
+      <td>{{ l.state }}</td>
+      <td>{{ l.get_tier_display }}</td>
+      <td>{% if l.pro_bono %}Yes{% else %}—{% endif %}</td>
+      <td>{% if l.verified %}✓{% else %}—{% endif %}</td>
+      <td>{{ l.email }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6">No lawyers registered.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
